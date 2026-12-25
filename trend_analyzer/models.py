@@ -19,14 +19,26 @@ class TrendPost:
     likes: int
     comments: int
     shares: int
+    source_metric_label: str = "Visualizações"
+    source_metric_value: int | None = None
 
     @property
     def interactions(self) -> int:
         return self.likes + self.comments + self.shares
 
     @property
-    def engagement_rate(self) -> float:
-        return self.interactions / max(self.views, 1)
+    def engagement_rate(self) -> float | None:
+        if self.views <= 0:
+            return None
+        return self.interactions / self.views
+
+    @property
+    def activity_signal(self) -> int:
+        if self.views_24h > 0:
+            return self.views_24h
+        if self.source_metric_value is not None:
+            return self.source_metric_value
+        return self.views
 
     @classmethod
     def from_mapping(cls, row: Mapping[str, str | None]) -> TrendPost:

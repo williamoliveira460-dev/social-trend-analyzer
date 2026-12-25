@@ -1,6 +1,6 @@
 # Social Trend Analyzer
 
-Painel demonstrativo para explorar tendências de vídeos e publicações em diferentes redes. A primeira versão aceita dados de demonstração ou um CSV fornecido por você; não coleta nem publica conteúdo em redes sociais.
+Painel para explorar tendências de vídeos do YouTube e publicações do Reddit. A busca nas APIs é manual, acionada pelo botão **Buscar tendências agora**. O app só lê dados públicos: não publica, comenta nem interage nas redes. Demonstração e upload de CSV continuam disponíveis sem credenciais.
 
 ## Executar localmente
 
@@ -13,7 +13,22 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-## Dados
+## Conectar as APIs
+
+Ative a YouTube Data API v3 no Google Cloud e crie uma aplicação Reddit para obter as credenciais de leitura. Configure os valores localmente em `.streamlit/secrets.toml` (não versione esse arquivo) ou nos Secrets do serviço de hospedagem:
+
+```toml
+YOUTUBE_API_KEY = "sua-chave"
+REDDIT_CLIENT_ID = "id-da-aplicacao"
+REDDIT_CLIENT_SECRET = "segredo-da-aplicacao"
+REDDIT_USER_AGENT = "social-trend-analyzer/0.1 by u/seu_usuario"
+```
+
+O painel informa quais credenciais estão configuradas e mostra erros retornados pelas APIs. A busca do YouTube usa o termo e a região escolhidos na interface e considera vídeos publicados nos últimos sete dias. O ritmo diário é uma estimativa baseada nas visualizações acumuladas e na idade do vídeo, pois a API não fornece histórico de visualizações por hora. O Reddit consulta os posts do dia nos subreddits informados; usa upvotes como sinal de atividade e não estima alcance ou taxa de interação quando a plataforma não fornece impressões.
+
+As APIs podem aplicar limites de cota, autenticação e termos de uso próprios. Configure apenas credenciais suas; elas são lidas de variáveis/Secrets e não são gravadas no repositório. Esta versão não executa buscas agendadas: cada atualização é solicitada manualmente.
+
+## Carregar CSV
 
 O painel aceita CSV com estas colunas:
 
@@ -30,9 +45,9 @@ O painel aceita CSV com estas colunas:
 | `views_24h` | Visualizações nas últimas 24 horas |
 | `likes`, `comments`, `shares` | Contagens de interações |
 
-A pontuação é uma heurística para ordenar itens **dentro do conjunto carregado**, não uma previsão de viralidade: 50% sinal de visualizações nas últimas 24h (normalizado pelo maior valor do conjunto), 30% taxa de interação limitada a 10% e 20% recência, com decaimento exponencial de 72 horas. A fórmula é visível em `trend_analyzer/scoring.py`.
+A pontuação é uma heurística para ordenar itens **dentro do conjunto carregado**, não uma previsão de viralidade: 50% sinal de atividade normalizado pelo maior valor do conjunto (ritmo diário estimado no YouTube, upvotes no Reddit), 30% taxa de interação (ou volume relativo de interações quando não há dados de alcance) e 20% recência, com decaimento exponencial de 72 horas. A fórmula é visível em `trend_analyzer/scoring.py`.
 
-Os dados incluídos são fictícios e servem apenas para demonstrar o painel. Para integrar fontes reais, implemente um adaptador seguindo `TrendSource` em `trend_analyzer/sources/base.py`; use APIs oficiais ou dados para os quais você tenha autorização e respeite os termos e limites de cada plataforma.
+Os dados incluídos são fictícios e servem apenas para demonstrar o painel. Os adaptadores oficiais ficam em `trend_analyzer/sources/`; novas fontes podem seguir o contrato `TrendSource` em `trend_analyzer/sources/base.py`.
 
 ## Testes
 

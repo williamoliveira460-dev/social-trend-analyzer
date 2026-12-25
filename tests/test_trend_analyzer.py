@@ -1,9 +1,12 @@
 from datetime import datetime, timedelta, timezone
 import unittest
+from unittest.mock import patch
 
 from trend_analyzer.models import TrendPost
 from trend_analyzer.scoring import rank_posts
 from trend_analyzer.sources.csv_upload import load_posts_csv
+from trend_analyzer.sources.reddit import RedditSource
+from trend_analyzer.sources.youtube import YouTubeSource
 
 
 def make_post(post_id: str, *, views_24h: int, likes: int, age_hours: int) -> TrendPost:
@@ -70,6 +73,79 @@ class TrendAnalyzerTests(unittest.TestCase):
 
         self.assertEqual(posts[0].interactions, 13)
         self.assertEqual(posts[0].published_at.tzinfo, timezone.utc)
+
+
+class SourceTests(unittest.TestCase):
+    @patch("trend_analyzer.sources.youtube.request_json")
+    def test_youtube_source_normalizes_video_metrics(self, request_json) -> None:
+        published = datetime.now(timezone.utc) - timedelta(hours=4)
+        request_json.side_effect = [
+            {"items": [{"id": {"videoId": "abc"}}]},
+            {
+                "items": [
+                    {
+                        "id": "abc",
+                        "snippet": {
+                            "publishedAt": published.isoformat(),
+                            "channelTitle": "Canal",
+                            "title": "Título",
+                        },
+                        "statistics": {
+                            "viewCount": "1200",
+                            "likeCount": "30",
+                            "commentCount": "5",
+                        },
+                    }
+                ]
+            },
+        ]
+
+        posts = YouTubeSource("api-key", query="música").fetch_posts()
+
+        self.assertEqual(len(posts), 1)
+        self.assertEqual(posts[0].views, 1200)
+        self.assertEqual(posts[0].views_24h, 1200)
+        self.assertEqual(posts[0].source_metric_label, "Visualizações")
+        self.assertEqual(request_json.call_count, 2)
+
+    @patch("trend_analyzer.sources.reddit.request_json")
+    def test_reddit_source_uses_upvotes_without_inventing_views(
+        self, request_json
+    ) -> None:
+        created = datetime.now(timezone.utc).timestamp()
+        request_json.side_effect = [
+            {"access_token": "temporary-token"},
+            {
+                "data": {
+                    "children": [
+                        {
+                            "data": {
+                                "id": "post-1",
+                                "created_utc": created,
+                                "score": 45,
+                                "num_comments": 8,
+                                "title": "Post popular",
+                                "author": "usuario",
+                                "permalink": "/r/videos/comments/post-1/",
+                                "is_video": True,
+                            }
+                        }
+                    ]
+                }
+            },
+        ]
+
+        posts = RedditSource(
+            "client-id", "client-secret", "test-agent", subreddits=("videos",)
+        ).fetch_posts()
+
+        self.assertEqual(len(posts), 1)
+        self.assertEqual(posts[0].platform, "Reddit")
+        self.assertEqual(posts[0].views, 0)
+        self.assertEqual(posts[0].source_metric_label, "Upvotes")
+        self.assertEqual(posts[0].source_metric_value, 45)
+        self.assertIsNone(posts[0].engagement_rate)
+        self.assertGreater(rank_posts(posts)[0].score, 50)
 
 
 if __name__ == "__main__":
