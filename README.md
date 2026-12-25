@@ -13,6 +13,13 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
+## Publicar no Streamlit Community Cloud
+
+1. Acesse [share.streamlit.io](https://share.streamlit.io/) e entre com a conta GitHub que tem acesso ao repositório.
+2. Crie um app apontando para `williamoliveira460-dev/social-trend-analyzer`, branch `main` e arquivo principal `app.py`.
+3. Implante o app. Sem credenciais, ele abre no modo de demonstração.
+4. Para habilitar YouTube/Reddit, adicione as chaves na seção **Settings → Secrets** do app usando o formato mostrado abaixo; nunca as coloque no código ou em commits.
+
 ## Conectar as APIs
 
 Ative a YouTube Data API v3 no Google Cloud e crie uma aplicação Reddit para obter as credenciais de leitura. Configure os valores localmente em `.streamlit/secrets.toml` (não versione esse arquivo) ou nos Secrets do serviço de hospedagem:
